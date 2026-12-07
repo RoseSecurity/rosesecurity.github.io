@@ -68,7 +68,7 @@ permissions:
   id-token: write
 jobs:
   probe:
-    runs-on: [self-hosted, ubuntu-22.04-x64] # <- Take note of where this runs
+    run[s]-on: [self-hosted, ubuntu-22.04-x64] # <- Take note of where this runs
     timeout-minutes: 20
     steps:
       - name: probe
