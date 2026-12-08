@@ -347,9 +347,9 @@ While their investigation continues, they recommend that customers and users tak
 
 The following indicators have been identified in connection with the investigation:
 
-    154.192.25[.]245
-    32.197.127[.]15
-    84.75.40[.]249
+    154.192.25[.]245 <- Pakistan ISP
+    32.197.127[.]15 <- us-east-1 EC2 image that was recorded scanning the internet on December 5th
+    84.75.40[.]249 <- OVH address
     euploading[.]com
     app.lhr[.]life
 
