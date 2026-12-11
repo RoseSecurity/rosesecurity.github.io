@@ -6,9 +6,21 @@ tags: security supply-chain github-actions
 
 On December 5, 2026, a HashiCorp automation account began creating branches and opening pull requests across developer tooling, Terraform providers, and Vault. If you look at the titles and descriptions, the pull requests look like routine CI maintenance, but under the hood, the commits show code collecting runner information, searching for credentials, and testing whether an identity could reach HashiCorp's internal Vault service. This attack occurred in plain sight, and the trail that led from enumeration to pivoting into internal Hashicorp infrastructure is fascinating.
 
-## Early Reconnaissance
+## Timeline (UTC, December 5)
 
-The first suspicious change appeared in `go-discover`, which is a library and command-line tool that discovers cloud nodes using metadata (like tags). A new `env-probe` step was added to a GitHub Actions composite action that gathered the job name, repository, branch reference, and and every environment variable available to the process. The enumerated information was then sent to an external service. The cool TTP here is that the step ended with `true`, so the workflow would continue even if the request failed. The pull request was titled `ci: probe acceptance matrix` and was closed shortly afterward. Without GitHub Actions logs, it would be hard to know what happened, but I can only imagine that the environment variables contained secrets, tokens, and internal endpoints passed to the repository via repository and organization secrets. The code snippet below shows the composite action that collected the environment and sent it to an external service.
+The changes described below are grouped by technique, not in chronological order. The incident unfolded in this order:
+
+1. **13:59 — Vault:** The first observed workflow attempted to send named secrets to an external tunnel; the run succeeded.
+2. **14:07–14:26 — Terraform providers:** The attacker tried bulk collection in AzureRM and added a Go test payload to its pull request. Similar runs in AWS, Google, and Google Beta were held for approval.
+3. **14:21–14:30 — CI Vault probes:** Self-hosted jobs in Vault and Consul were queued and cancelled without running. Adapted GitHub-hosted jobs ran in AWS, HCP, and Google; StepSecurity reports CI Vault refused their connections.
+4. **14:38–14:45 — `go-discover` and HCP:** The attacker modified an existing composite action and added a Go test payload, triggering existing workflows.
+5. **14:51–15:10 — Enos:** Five payload variants were committed, including a reusable-workflow reference to a branch in the private Vault Enterprise repository.
+6. **15:15–16:49 — Artifacts and OIDC:** A bulk-collection workflow was held, followed by a successful `echo hello` canary and workflows that saved named secrets or an OIDC token as artifacts. A later OIDC-token workflow also ran successfully after a YAML fix.
+7. **18:47–19:54 — Dev Portal and Packer:** The attacker targeted Dev Portal preview/build workflows and added a Packer workflow that printed selected values to its job log in encoded form.
+
+## Payload Techniques: `go-discover` and HCP
+
+One later suspicious change appeared in `go-discover`, which is a library and command-line tool that discovers cloud nodes using metadata (like tags). At 14:38 UTC, a new `env-probe` step was added to a GitHub Actions composite action that gathered the job name, repository, branch reference, and every environment variable available to the process. The enumerated information was then sent to an external service. The cool TTP here is that the step ended with `true`, so the workflow would continue even if the request failed. The pull request was titled `ci: probe acceptance matrix` and was closed shortly afterward. Without GitHub Actions logs, it would be hard to know what happened, but I can only imagine that the environment variables contained secrets, tokens, and internal endpoints passed to the repository via repository and organization secrets. The code snippet below shows the composite action that collected the environment and sent it to an external service.
 
 ```yaml
 runs:
